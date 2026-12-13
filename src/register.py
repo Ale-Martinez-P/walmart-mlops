@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 
 import yaml
@@ -23,6 +24,13 @@ def get_production_wmae(client):
         return None, None
 
 
+def set_github_output(staging):
+    path = os.getenv("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a") as f:
+            f.write(f"staging={str(staging).lower()}\n")
+
+
 def main():
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     client = MlflowClient()
@@ -43,9 +51,12 @@ def main():
         client.set_registered_model_alias(MODEL_NAME, "staging", mv.version)
         ref = "sin modelo en producción" if prod_wmae is None else f"producción v{prod_version}: {prod_wmae:,.2f}"
         print(f"Mejora al modelo actual ({ref}). Alias 'staging' asignado.")
+        set_github_output(True)
     else:
         print(f"No mejora a producción v{prod_version} ({prod_wmae:,.2f}). Queda registrada sin alias.")
+        set_github_output(False)
 
 
 if __name__ == "__main__":
     main()
+

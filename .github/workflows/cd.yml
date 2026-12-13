@@ -1,0 +1,71 @@
+name: CD - Registro y despliegue del modelo
+
+on:
+  workflow_run:
+    workflows: ["CI - Pipeline de ML"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+env:
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: us-east-1
+  MLFLOW_DB: s3://walmart-mlops-25/mlflow/mlflow.db
+  MLFLOW_ARTIFACT_LOCATION: s3://walmart-mlops-25/mlflow/artifacts
+
+jobs:
+  train-register:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      staging: ${{ steps.register.outputs.staging }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Descargar datos desde S3
+        run: dvc pull
+      - name: Descargar el registro de MLflow
+        run: aws s3 cp $MLFLOW_DB mlflow.db || echo "Primer despliegue, se crea un registro nuevo"
+      - name: Entrenar el modelo
+        run: python src/train.py
+      - name: Registrar el modelo
+        id: register
+        run: python src/register.py
+      - name: Guardar el registro en S3
+        run: aws s3 cp mlflow.db $MLFLOW_DB
+
+  promote-deploy:
+    needs: train-register
+    if: needs.train-register.outputs.staging == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Descargar datos crudos
+        run: dvc pull data/raw.dvc
+      - name: Descargar el registro de MLflow
+        run: aws s3 cp $MLFLOW_DB mlflow.db
+      - name: Promover a producción
+        run: python src/promote.py
+      - name: Guardar el registro en S3
+        run: aws s3 cp mlflow.db $MLFLOW_DB
+      - name: Generar previsiones
+        run: python src/predict.py
+      - name: Publicar previsiones en S3
+        run: aws s3 cp predictions/ s3://walmart-mlops-25/predictions/ --recursive

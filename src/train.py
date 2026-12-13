@@ -1,5 +1,6 @@
 import json
 import sys
+import os
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +46,12 @@ def main():
     baseline_wmae = wmae(valid[TARGET], baseline_pred, valid["IsHoliday"])
 
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
-    mlflow.set_experiment("walmart-sales-forecasting")
+    #mlflow.set_experiment("walmart-sales-forecasting")
+    experiment = "walmart-sales-forecasting"
+    artifact_location = os.getenv("MLFLOW_ARTIFACT_LOCATION")
+    if artifact_location and mlflow.get_experiment_by_name(experiment) is None:
+        mlflow.create_experiment(experiment, artifact_location=artifact_location)
+    mlflow.set_experiment(experiment)
 
     with mlflow.start_run() as run:
         model = lgb.LGBMRegressor(**PARAMS)
