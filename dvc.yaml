@@ -12,3 +12,14 @@ stages:
     deps:
       - src/validate_data.py
       - data/processed/train_processed.csv
+
+  train:
+    cmd: python src/train.py
+    deps:
+      - src/train.py
+      - data/processed/train_processed.csv
+    outs:
+      - models/model.txt
+    metrics:
+      - metrics.json:
+          cache: false
