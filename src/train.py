@@ -47,7 +47,7 @@ def main():
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment("walmart-sales-forecasting")
 
-    with mlflow.start_run():
+    with mlflow.start_run() as run:
         model = lgb.LGBMRegressor(**PARAMS)
         model.fit(train[features], train[TARGET], categorical_feature=CATEGORICAL)
 
@@ -58,12 +58,14 @@ def main():
         mlflow.log_param("valid_weeks", VALID_WEEKS)
         mlflow.log_metric("wmae", model_wmae)
         mlflow.log_metric("baseline_wmae", baseline_wmae)
-        mlflow.lightgbm.log_model(model, name="model")
+        model_info = mlflow.lightgbm.log_model(model, name="model")
 
         Path("models").mkdir(exist_ok=True)
         model.booster_.save_model("models/model.txt")
         with open("metrics.json", "w") as f:
             json.dump({"wmae": model_wmae, "baseline_wmae": baseline_wmae}, f, indent=2)
+        with open("run_info.json", "w") as f:
+            json.dump({"run_id": run.info.run_id, "model_uri": model_info.model_uri}, f, indent=2)
 
     print(f"WMAE modelo:      {model_wmae:,.2f}")
     print(f"WMAE modelo base: {baseline_wmae:,.2f}")
