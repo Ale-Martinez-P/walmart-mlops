@@ -1,0 +1,30 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/prepare_data.py
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: ee0b8ff9547e6b1db069134756fa846b.dir
+      size: 13435367
+      nfiles: 3
+    - path: src/prepare_data.py
+      hash: md5
+      md5: a0db6e99581a2d4d387d056636ce9f44
+      size: 1847
+    outs:
+    - path: data/processed/train_processed.csv
+      hash: md5
+      md5: d8ff6eeb182fb5a5781ff7bf3bcb0797
+      size: 44851845
+  validate:
+    cmd: python src/validate_data.py
+    deps:
+    - path: data/processed/train_processed.csv
+      hash: md5
+      md5: d8ff6eeb182fb5a5781ff7bf3bcb0797
+      size: 44851845
+    - path: src/validate_data.py
+      hash: md5
+      md5: 82dfb04af330e369ba6c64927bfd2d90
+      size: 3046
