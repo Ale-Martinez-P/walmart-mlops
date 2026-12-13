@@ -1,3 +1,5 @@
 mlruns/
 mlflow.db
 run_info.json
+predictions/
+monitoring/
