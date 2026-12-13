@@ -1,0 +1,43 @@
+name: CI - Pipeline de ML
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: us-east-1
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Tests unitarios
+        run: python -m pytest -v
+
+      - name: Descargar datos y modelo desde S3
+        run: dvc pull
+
+      - name: Reproducir el pipeline
+        run: dvc repro
+
+      - name: Validar los datos
+        run: python src/validate_data.py
+
+      - name: Mostrar métricas
+        run: dvc metrics show
